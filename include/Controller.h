@@ -24,6 +24,7 @@ private:
 
     void handle(const sf::Event::Closed& event);
     void handle(const sf::Event::MouseMoved& event);
+    void handle(const sf::Event::MouseLeft& event);
     void handle(const sf::Event::MouseButtonPressed& event);
 
     template <typename T>

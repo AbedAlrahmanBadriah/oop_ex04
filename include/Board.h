@@ -39,17 +39,31 @@ public:
     bool placeObject(GridPos pos, ObjectType type, const ResourceManager& resources);
     bool eraseObject(GridPos pos);
 
+    bool handleClick(sf::Vector2f point,
+                     const EditorState& state,
+                     const ResourceManager& resources);
+    void handleHover(sf::Vector2f point);
+    void clearHover();
+
     bool screenToGrid(sf::Vector2f point, GridPos& outPos) const;
-    void draw(sf::RenderTarget& target) const;
+    void draw(sf::RenderTarget& target,
+              const EditorState& state,
+              const ResourceManager& resources) const;
 
 private:
     float computeFittedCellSize() const;
+    void drawHoverPreview(sf::RenderTarget& target,
+                          const EditorState& state,
+                          const ResourceManager& resources) const;
 
     std::size_t m_rows = 0;
     std::size_t m_cols = 0;
     std::vector<std::vector<std::unique_ptr<GameObject>>> m_grid;
     bool m_hasPlayer = false;
     GridPos m_playerPos;
+
+    bool m_hasHover = false;
+    GridPos m_hoverPos;
 
     float m_cellSize = MAX_CELL_SIZE;
     sf::Vector2f m_origin{0.0f, TOOLBAR_HEIGHT};

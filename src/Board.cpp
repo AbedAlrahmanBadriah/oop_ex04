@@ -12,6 +12,7 @@
 namespace
 {
     const float CANVAS_PADDING = 20.0f;
+    const unsigned char PREVIEW_ALPHA = 140;
 }
 
 Board::Board(std::size_t rows, std::size_t cols)
@@ -25,6 +26,8 @@ void Board::reset(std::size_t rows, std::size_t cols)
     m_cols = cols;
     m_hasPlayer = false;
     m_playerPos = GridPos{0, 0};
+    m_hasHover = false;
+    m_hoverPos = GridPos{0, 0};
 
     m_grid.clear();
     m_grid.resize(m_rows);
@@ -170,6 +173,43 @@ bool Board::eraseObject(GridPos pos)
     return true;
 }
 
+bool Board::handleClick(sf::Vector2f point,
+                        const EditorState& state,
+                        const ResourceManager& resources)
+{
+    GridPos cell;
+    if (!screenToGrid(point, cell))
+    {
+        return false;
+    }
+
+    if (state.mode == ToolMode::Erase)
+    {
+        return eraseObject(cell);
+    }
+
+    return placeObject(cell, state.selectedObject, resources);
+}
+
+void Board::handleHover(sf::Vector2f point)
+{
+    GridPos cell;
+    if (screenToGrid(point, cell))
+    {
+        m_hasHover = true;
+        m_hoverPos = cell;
+    }
+    else
+    {
+        m_hasHover = false;
+    }
+}
+
+void Board::clearHover()
+{
+    m_hasHover = false;
+}
+
 bool Board::screenToGrid(sf::Vector2f point, GridPos& outPos) const
 {
     const float localX = point.x - m_origin.x;
@@ -194,7 +234,9 @@ bool Board::screenToGrid(sf::Vector2f point, GridPos& outPos) const
     return true;
 }
 
-void Board::draw(sf::RenderTarget& target) const
+void Board::draw(sf::RenderTarget& target,
+                 const EditorState& state,
+                 const ResourceManager& resources) const
 {
     if (m_rows == 0 || m_cols == 0)
     {
@@ -236,4 +278,52 @@ void Board::draw(sf::RenderTarget& target) const
             }
         }
     }
+
+    drawHoverPreview(target, state, resources);
+}
+
+void Board::drawHoverPreview(sf::RenderTarget& target,
+                             const EditorState& state,
+                             const ResourceManager& resources) const
+{
+    if (!m_hasHover || !inBounds(m_hoverPos))
+    {
+        return;
+    }
+
+    const float x = m_origin.x + (static_cast<float>(m_hoverPos.col) * m_cellSize);
+    const float y = m_origin.y + (static_cast<float>(m_hoverPos.row) * m_cellSize);
+    const bool occupied = isOccupied(m_hoverPos);
+
+    sf::RectangleShape highlight({m_cellSize, m_cellSize});
+    highlight.setPosition({x, y});
+    highlight.setOutlineThickness(-2.0f);
+
+    if (state.mode == ToolMode::Erase || state.selectedObject == ObjectType::Empty)
+    {
+        if (occupied)
+        {
+            highlight.setFillColor(sf::Color(235, 75, 80, 75));
+            highlight.setOutlineColor(sf::Color(245, 95, 100));
+        }
+        else
+        {
+            highlight.setFillColor(sf::Color(255, 255, 255, 18));
+            highlight.setOutlineColor(sf::Color(130, 140, 160));
+        }
+        target.draw(highlight);
+        return;
+    }
+
+    // Place mode with a visible game object: show valid highlight and semi-transparent ghost.
+    const sf::Texture* texture = resources.getTexture(state.selectedObject);
+    if (texture != nullptr)
+    {
+        GameObject::drawTexture(
+            target, *texture, m_hoverPos, m_origin, m_cellSize, sf::Color::White, PREVIEW_ALPHA);
+    }
+
+    highlight.setFillColor(sf::Color(90, 220, 150, 35));
+    highlight.setOutlineColor(sf::Color(90, 220, 150));
+    target.draw(highlight);
 }
