@@ -5,14 +5,13 @@
 #include <SFML/Window/VideoMode.hpp>
 #include <SFML/Window/WindowEnums.hpp>
 
-namespace
-{
-    const std::size_t INITIAL_PREVIEW_ROWS = 10;
-    const std::size_t INITIAL_PREVIEW_COLS = 15;
-}
+#include <fstream>
+#include <iostream>
+#include <limits>
+#include <string>
 
 Controller::Controller()
-    : m_board(INITIAL_PREVIEW_ROWS, INITIAL_PREVIEW_COLS)
+    : m_board(0, 0)
 {
 }
 
@@ -24,8 +23,93 @@ bool Controller::init()
     }
 
     m_toolbar = std::make_unique<Toolbar>(m_resources);
+
+    if (!initBoard())
+    {
+        return false;
+    }
+
     createWindow();
     return true;
+}
+
+bool Controller::initBoard()
+{
+    std::ifstream existing(BOARD_FILENAME);
+    if (existing.is_open())
+    {
+        existing.close();
+        if (m_board.loadFromFile(BOARD_FILENAME, m_resources))
+        {
+            return true;
+        }
+        std::cerr << "Falling back to manual board size input.\n";
+    }
+
+    std::size_t rows = 0;
+    std::size_t cols = 0;
+    if (!promptDimensions(rows, cols))
+    {
+        return false;
+    }
+
+    m_board.reset(rows, cols);
+    return true;
+}
+
+bool Controller::promptDimensions(std::size_t& outRows, std::size_t& outCols) const
+{
+    if (!promptSingleDimension("rows (height)", outRows))
+    {
+        return false;
+    }
+    return promptSingleDimension("cols (width)", outCols);
+}
+
+bool Controller::promptSingleDimension(const char* label, std::size_t& outValue) const
+{
+    while (true)
+    {
+        std::cout << "Enter number of " << label << " (1-" << MAX_BOARD_SIZE << "): ";
+
+        long long value = 0;
+        if (!(std::cin >> value))
+        {
+            if (std::cin.eof())
+            {
+                std::cerr << "\nError: unexpected end of input.\n";
+                return false;
+            }
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            std::cout << "Invalid input. Please enter a whole number between 1 and "
+                      << MAX_BOARD_SIZE << ".\n";
+            continue;
+        }
+
+        // Reject trailing junk on the same line (e.g., "10abc").
+        std::string extra;
+        std::getline(std::cin, extra);
+        bool hasExtra = false;
+        for (std::size_t i = 0; i < extra.size(); ++i)
+        {
+            if (extra[i] != ' ' && extra[i] != '\t' && extra[i] != '\r')
+            {
+                hasExtra = true;
+                break;
+            }
+        }
+
+        if (hasExtra || value < 1 || value > static_cast<long long>(MAX_BOARD_SIZE))
+        {
+            std::cout << "Invalid input. Please enter a whole number between 1 and "
+                      << MAX_BOARD_SIZE << ".\n";
+            continue;
+        }
+
+        outValue = static_cast<std::size_t>(value);
+        return true;
+    }
 }
 
 void Controller::createWindow()
@@ -49,10 +133,41 @@ void Controller::run()
             event->visit([this](const auto& ev) { handle(ev); });
         }
 
+        processPendingActions();
+
         if (m_window.isOpen())
         {
             render();
         }
+    }
+}
+
+void Controller::processPendingActions()
+{
+    if (m_state.requestSave)
+    {
+        m_state.requestSave = false;
+        if (m_board.saveToFile(BOARD_FILENAME))
+        {
+            std::cout << "Saved board to " << BOARD_FILENAME << ".\n";
+        }
+    }
+
+    if (m_state.requestClear)
+    {
+        m_state.requestClear = false;
+        m_window.close();
+
+        std::size_t rows = 0;
+        std::size_t cols = 0;
+        if (!promptDimensions(rows, cols))
+        {
+            return;
+        }
+
+        m_board.reset(rows, cols);
+        m_toolbar->handleHover({-1.0f, -1.0f});
+        createWindow();
     }
 }
 

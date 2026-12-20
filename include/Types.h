@@ -57,6 +57,7 @@ const unsigned int MAX_CANVAS_HEIGHT = 720;
 const float TOOLBAR_HEIGHT = 82.0f;
 const float MIN_CELL_SIZE = 16.0f;
 const float MAX_CELL_SIZE = 64.0f;
+const std::size_t MAX_BOARD_SIZE = 100;
 
 inline char objectToSymbol(ObjectType type)
 {

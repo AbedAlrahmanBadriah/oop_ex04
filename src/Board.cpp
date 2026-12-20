@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iostream>
 
 namespace
 {
@@ -170,6 +172,146 @@ bool Board::eraseObject(GridPos pos)
     }
 
     m_grid[pos.row][pos.col].reset();
+    return true;
+}
+
+bool Board::saveToFile(const std::string& filename) const
+{
+    std::ofstream file(filename);
+    if (!file.is_open())
+    {
+        std::cerr << "Error: failed to open " << filename << " for writing.\n";
+        return false;
+    }
+
+    file << m_rows << ' ' << m_cols << '\n';
+
+    for (std::size_t r = 0; r < m_rows; ++r)
+    {
+        for (std::size_t c = 0; c < m_cols; ++c)
+        {
+            if (m_grid[r][c] != nullptr)
+            {
+                file << m_grid[r][c]->getSymbol();
+            }
+            else
+            {
+                file << EMPTY_CELL_SYMBOL;
+            }
+        }
+        file << '\n';
+    }
+
+    if (!file.good())
+    {
+        std::cerr << "Error: failed while writing to " << filename << ".\n";
+        return false;
+    }
+
+    return true;
+}
+
+bool Board::loadFromFile(const std::string& filename, const ResourceManager& resources)
+{
+    std::ifstream file(filename);
+    if (!file.is_open())
+    {
+        std::cerr << "Error: failed to open " << filename << " for reading.\n";
+        return false;
+    }
+
+    std::size_t rows = 0;
+    std::size_t cols = 0;
+    if (!(file >> rows >> cols))
+    {
+        std::cerr << "Error: invalid board dimensions in " << filename << ".\n";
+        return false;
+    }
+
+    if (rows == 0 || cols == 0 || rows > MAX_BOARD_SIZE || cols > MAX_BOARD_SIZE)
+    {
+        std::cerr << "Error: board dimensions in " << filename
+                  << " must be between 1 and " << MAX_BOARD_SIZE << ".\n";
+        return false;
+    }
+
+    // Consume remainder of the header line and reject unexpected trailing characters.
+    std::string headerRest;
+    std::getline(file, headerRest);
+    for (std::size_t i = 0; i < headerRest.size(); ++i)
+    {
+        const char ch = headerRest[i];
+        if (ch != ' ' && ch != '\t' && ch != '\r')
+        {
+            std::cerr << "Error: unexpected characters on first line of " << filename << ".\n";
+            return false;
+        }
+    }
+
+    // Validate the entire file before replacing the current board.
+    std::vector<std::string> lines;
+    bool foundPlayer = false;
+
+    for (std::size_t r = 0; r < rows; ++r)
+    {
+        std::string line;
+        if (!std::getline(file, line))
+        {
+            std::cerr << "Error: expected " << rows << " grid lines in " << filename
+                      << ", found " << r << ".\n";
+            return false;
+        }
+
+        if (!line.empty() && line[line.size() - 1] == '\r')
+        {
+            line.pop_back();
+        }
+
+        if (line.size() != cols)
+        {
+            std::cerr << "Error: row " << (r + 1) << " in " << filename
+                      << " has length " << line.size() << " instead of " << cols << ".\n";
+            return false;
+        }
+
+        for (std::size_t c = 0; c < cols; ++c)
+        {
+            ObjectType type = ObjectType::Empty;
+            if (!symbolToObject(line[c], type))
+            {
+                std::cerr << "Error: invalid symbol '" << line[c] << "' at row "
+                          << (r + 1) << ", col " << (c + 1) << " in " << filename << ".\n";
+                return false;
+            }
+
+            if (type == ObjectType::Player)
+            {
+                if (foundPlayer)
+                {
+                    std::cerr << "Error: multiple players found in " << filename << ".\n";
+                    return false;
+                }
+                foundPlayer = true;
+            }
+        }
+
+        lines.push_back(line);
+    }
+
+    reset(rows, cols);
+
+    for (std::size_t r = 0; r < rows; ++r)
+    {
+        for (std::size_t c = 0; c < cols; ++c)
+        {
+            ObjectType type = ObjectType::Empty;
+            if (symbolToObject(lines[r][c], type) && type != ObjectType::Empty)
+            {
+                placeObject(GridPos{r, c}, type, resources);
+            }
+        }
+    }
+
     return true;
 }
 

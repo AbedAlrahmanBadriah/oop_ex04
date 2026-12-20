@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace sf
@@ -38,6 +39,9 @@ public:
 
     bool placeObject(GridPos pos, ObjectType type, const ResourceManager& resources);
     bool eraseObject(GridPos pos);
+
+    bool saveToFile(const std::string& filename) const;
+    bool loadFromFile(const std::string& filename, const ResourceManager& resources);
 
     bool handleClick(sf::Vector2f point,
                      const EditorState& state,

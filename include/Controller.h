@@ -8,6 +8,7 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Window/Event.hpp>
 
+#include <cstddef>
 #include <memory>
 
 class Controller
@@ -19,7 +20,11 @@ public:
     void run();
 
 private:
+    bool initBoard();
+    bool promptDimensions(std::size_t& outRows, std::size_t& outCols) const;
+    bool promptSingleDimension(const char* label, std::size_t& outValue) const;
     void createWindow();
+    void processPendingActions();
     void render();
 
     void handle(const sf::Event::Closed& event);
