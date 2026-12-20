@@ -7,7 +7,6 @@
 
 #include <cstddef>
 #include <memory>
-#include <optional>
 #include <vector>
 
 namespace sf
@@ -24,32 +23,33 @@ public:
 
     void reset(std::size_t rows, std::size_t cols);
 
-    std::size_t getRows() const noexcept { return m_rows; }
-    std::size_t getCols() const noexcept { return m_cols; }
-    float getCellSize() const noexcept { return m_cellSize; }
-    sf::Vector2f getOrigin() const noexcept { return m_origin; }
-    std::optional<GridPos> getPlayerPos() const noexcept { return m_playerPos; }
+    std::size_t getRows() const { return m_rows; }
+    std::size_t getCols() const { return m_cols; }
+    float getCellSize() const { return m_cellSize; }
+    sf::Vector2f getOrigin() const { return m_origin; }
+    bool getPlayerPos(GridPos& outPos) const;
 
-    sf::Vector2u computeRecommendedWindowSize() const noexcept;
-    void updateLayout(unsigned int windowWidth, unsigned int windowHeight) noexcept;
+    sf::Vector2u computeRecommendedWindowSize() const;
+    void updateLayout(unsigned int windowWidth, unsigned int windowHeight);
 
-    bool inBounds(GridPos pos) const noexcept;
-    bool isOccupied(GridPos pos) const noexcept;
-    const GameObject* getObject(GridPos pos) const noexcept;
+    bool inBounds(GridPos pos) const;
+    bool isOccupied(GridPos pos) const;
+    const GameObject* getObject(GridPos pos) const;
 
     bool placeObject(GridPos pos, ObjectType type, const ResourceManager& resources);
-    bool eraseObject(GridPos pos) noexcept;
+    bool eraseObject(GridPos pos);
 
-    std::optional<GridPos> screenToGrid(sf::Vector2f point) const noexcept;
+    bool screenToGrid(sf::Vector2f point, GridPos& outPos) const;
     void draw(sf::RenderTarget& target) const;
 
 private:
-    float computeFittedCellSize() const noexcept;
+    float computeFittedCellSize() const;
 
-    std::size_t m_rows{};
-    std::size_t m_cols{};
+    std::size_t m_rows = 0;
+    std::size_t m_cols = 0;
     std::vector<std::vector<std::unique_ptr<GameObject>>> m_grid;
-    std::optional<GridPos> m_playerPos;
+    bool m_hasPlayer = false;
+    GridPos m_playerPos;
 
     float m_cellSize = MAX_CELL_SIZE;
     sf::Vector2f m_origin{0.0f, TOOLBAR_HEIGHT};

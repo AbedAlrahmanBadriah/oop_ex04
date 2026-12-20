@@ -18,39 +18,40 @@ class ResourceManager;
 
 // Abstract base class for objects placed on the editor board.
 // Holds no SFML drawable members and does not inherit from any SFML class;
-// temporary SFML drawables are constructed only inside draw().
+// temporary SFML drawables are constructed only inside drawSprite().
 class GameObject
 {
 public:
-    virtual ~GameObject() = default;
+    virtual ~GameObject() {}
 
-    ObjectType getType() const noexcept { return m_type; }
-    char getSymbol() const noexcept { return m_symbol; }
-    GridPos getPosition() const noexcept { return m_pos; }
+    ObjectType getType() const { return m_type; }
+    char getSymbol() const { return m_symbol; }
+    GridPos getPosition() const { return m_pos; }
 
     virtual void draw(sf::RenderTarget& target,
                       sf::Vector2f origin,
-                      float cellSize,
-                      std::uint8_t alpha = 255) const;
+                      float cellSize) const = 0;
 
     static void drawTexture(sf::RenderTarget& target,
                             const sf::Texture& texture,
                             GridPos pos,
                             sf::Vector2f origin,
                             float cellSize,
-                            sf::Color tint = sf::Color::White,
-                            std::uint8_t alpha = 255);
+                            sf::Color tint,
+                            std::uint8_t alpha);
 
 protected:
     GameObject(ObjectType type,
                GridPos pos,
-               const sf::Texture* texture,
-               sf::Color tint = sf::Color::White);
+               const sf::Texture* texture);
+
+    void drawSprite(sf::RenderTarget& target,
+                    sf::Vector2f origin,
+                    float cellSize) const;
 
     GridPos m_pos;
     ObjectType m_type;
     char m_symbol;
-    sf::Color m_tint;
     const sf::Texture* m_texture; // Non-owning pointer into ResourceManager
 };
 

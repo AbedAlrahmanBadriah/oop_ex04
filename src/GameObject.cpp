@@ -16,27 +16,24 @@
 
 GameObject::GameObject(ObjectType type,
                        GridPos pos,
-                       const sf::Texture* texture,
-                       sf::Color tint)
+                       const sf::Texture* texture)
     : m_pos(pos)
     , m_type(type)
     , m_symbol(objectToSymbol(type))
-    , m_tint(tint)
     , m_texture(texture)
 {
 }
 
-void GameObject::draw(sf::RenderTarget& target,
-                      sf::Vector2f origin,
-                      float cellSize,
-                      std::uint8_t alpha) const
+void GameObject::drawSprite(sf::RenderTarget& target,
+                            sf::Vector2f origin,
+                            float cellSize) const
 {
     if (m_texture == nullptr)
     {
         return;
     }
 
-    drawTexture(target, *m_texture, m_pos, origin, cellSize, m_tint, alpha);
+    drawTexture(target, *m_texture, m_pos, origin, cellSize, sf::Color::White, 255);
 }
 
 void GameObject::drawTexture(sf::RenderTarget& target,
@@ -56,7 +53,12 @@ void GameObject::drawTexture(sf::RenderTarget& target,
     }
 
     const float padding = cellSize * 0.06f;
-    const float available = std::max(1.0f, cellSize - (2.0f * padding));
+    float available = cellSize - (2.0f * padding);
+    if (available < 1.0f)
+    {
+        available = 1.0f;
+    }
+
     const float scaleX = available / static_cast<float>(texSize.x);
     const float scaleY = available / static_cast<float>(texSize.y);
     const float scale = std::min(scaleX, scaleY);

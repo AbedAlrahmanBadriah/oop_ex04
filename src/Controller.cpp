@@ -1,20 +1,31 @@
 #include "Controller.h"
 
 #include <SFML/Graphics/Color.hpp>
-#include <SFML/Window/Event.hpp>
+#include <SFML/Window/Mouse.hpp>
 #include <SFML/Window/VideoMode.hpp>
 #include <SFML/Window/WindowEnums.hpp>
 
 namespace
 {
-    constexpr std::size_t INITIAL_PREVIEW_ROWS = 10;
-    constexpr std::size_t INITIAL_PREVIEW_COLS = 15;
+    const std::size_t INITIAL_PREVIEW_ROWS = 10;
+    const std::size_t INITIAL_PREVIEW_COLS = 15;
 }
 
 Controller::Controller()
     : m_board(INITIAL_PREVIEW_ROWS, INITIAL_PREVIEW_COLS)
 {
+}
+
+bool Controller::init()
+{
+    if (!m_resources.load())
+    {
+        return false;
+    }
+
+    m_toolbar = std::make_unique<Toolbar>(m_resources);
     createWindow();
+    return true;
 }
 
 void Controller::createWindow()
@@ -24,33 +35,54 @@ void Controller::createWindow()
         sf::VideoMode(windowSize),
         "Level Editor",
         sf::Style::Titlebar | sf::Style::Close);
-    m_window.setFramerateLimit(60);
     m_board.updateLayout(windowSize.x, windowSize.y);
+    m_toolbar->layout(windowSize.x);
 }
 
 void Controller::run()
 {
+    render();
     while (m_window.isOpen())
     {
-        handleEvents();
-        render();
+        if (const auto event = m_window.waitEvent())
+        {
+            event->visit([this](const auto& ev) { handle(ev); });
+        }
+
+        if (m_window.isOpen())
+        {
+            render();
+        }
     }
 }
 
-void Controller::handleEvents()
+void Controller::handle(const sf::Event::Closed& event)
 {
-    while (const auto event = m_window.pollEvent())
+    (void)event;
+    m_window.close();
+}
+
+void Controller::handle(const sf::Event::MouseMoved& event)
+{
+    const sf::Vector2f pos = m_window.mapPixelToCoords(event.position);
+    m_toolbar->handleHover(pos);
+}
+
+void Controller::handle(const sf::Event::MouseButtonPressed& event)
+{
+    if (event.button != sf::Mouse::Button::Left)
     {
-        if (event->is<sf::Event::Closed>())
-        {
-            m_window.close();
-        }
+        return;
     }
+
+    const sf::Vector2f pos = m_window.mapPixelToCoords(event.position);
+    m_toolbar->handleClick(pos, m_state);
 }
 
 void Controller::render()
 {
     m_window.clear(sf::Color(30, 32, 40));
+    m_toolbar->draw(m_window, m_resources.getFont(), m_state);
     m_board.draw(m_window);
     m_window.display();
 }

@@ -5,7 +5,7 @@
 #include <SFML/Graphics/Font.hpp>
 #include <SFML/Graphics/Texture.hpp>
 
-#include <array>
+#include <vector>
 
 // Single owner of all textures and the UI font loaded once from relative paths under resources/.
 class ResourceManager
@@ -13,17 +13,14 @@ class ResourceManager
 public:
     ResourceManager();
 
-    ResourceManager(const ResourceManager&) = delete;
-    ResourceManager& operator=(const ResourceManager&) = delete;
-    ResourceManager(ResourceManager&&) = delete;
-    ResourceManager& operator=(ResourceManager&&) = delete;
+    bool load();
 
-    const sf::Texture* getTexture(ObjectType type) const noexcept;
-    const sf::Font& getFont() const noexcept;
+    const sf::Texture* getTexture(ObjectType type) const;
+    const sf::Font& getFont() const;
 
 private:
-    static constexpr std::size_t VISIBLE_OBJECT_COUNT = OBJECT_TYPE_COUNT - 1; // Excludes Empty
+    static const std::size_t VISIBLE_OBJECT_COUNT = 6; // Player..Gift (excludes Empty)
 
-    std::array<sf::Texture, VISIBLE_OBJECT_COUNT> m_textures;
+    std::vector<sf::Texture> m_textures;
     sf::Font m_font;
 };

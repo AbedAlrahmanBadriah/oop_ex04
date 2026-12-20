@@ -1,12 +1,10 @@
 #include "ResourceManager.h"
 
-#include <array>
-#include <stdexcept>
-#include <string>
+#include <iostream>
 
 namespace
 {
-    constexpr std::array<const char*, 6> TEXTURE_PATHS = {
+    const char* const TEXTURE_PATHS[] = {
         "resources/player.png",
         "resources/monster.png",
         "resources/diamond.png",
@@ -15,27 +13,36 @@ namespace
         "resources/gift.png"
     };
 
-    constexpr const char* FONT_PATH = "resources/font.ttf";
+    const char* const FONT_PATH = "resources/font.ttf";
 }
 
 ResourceManager::ResourceManager()
+    : m_textures(VISIBLE_OBJECT_COUNT)
+{
+}
+
+bool ResourceManager::load()
 {
     for (std::size_t i = 0; i < VISIBLE_OBJECT_COUNT; ++i)
     {
         if (!m_textures[i].loadFromFile(TEXTURE_PATHS[i]))
         {
-            throw std::runtime_error(std::string("Failed to load texture: ") + TEXTURE_PATHS[i]);
+            std::cerr << "Error: failed to load texture: " << TEXTURE_PATHS[i] << '\n';
+            return false;
         }
         m_textures[i].setSmooth(true);
     }
 
     if (!m_font.openFromFile(FONT_PATH))
     {
-        throw std::runtime_error(std::string("Failed to load font: ") + FONT_PATH);
+        std::cerr << "Error: failed to load font: " << FONT_PATH << '\n';
+        return false;
     }
+
+    return true;
 }
 
-const sf::Texture* ResourceManager::getTexture(ObjectType type) const noexcept
+const sf::Texture* ResourceManager::getTexture(ObjectType type) const
 {
     const std::size_t index = static_cast<std::size_t>(type);
     if (index >= VISIBLE_OBJECT_COUNT)
@@ -45,7 +52,7 @@ const sf::Texture* ResourceManager::getTexture(ObjectType type) const noexcept
     return &m_textures[index];
 }
 
-const sf::Font& ResourceManager::getFont() const noexcept
+const sf::Font& ResourceManager::getFont() const
 {
     return m_font;
 }

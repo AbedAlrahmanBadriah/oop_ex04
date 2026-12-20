@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <optional>
 
 enum class ObjectType : std::size_t
 {
@@ -23,10 +22,18 @@ enum class ToolMode
 
 struct GridPos
 {
-    std::size_t row{};
-    std::size_t col{};
+    std::size_t row = 0;
+    std::size_t col = 0;
 
-    bool operator==(const GridPos&) const = default;
+    bool operator==(const GridPos& other) const
+    {
+        return row == other.row && col == other.col;
+    }
+
+    bool operator!=(const GridPos& other) const
+    {
+        return !(*this == other);
+    }
 };
 
 struct EditorState
@@ -37,21 +44,21 @@ struct EditorState
     bool requestClear = false;
 };
 
-constexpr std::size_t OBJECT_TYPE_COUNT = static_cast<std::size_t>(ObjectType::Count);
-constexpr std::size_t TOOLBAR_BUTTON_COUNT = OBJECT_TYPE_COUNT + 3; // 7 objects + Erase + Blank Page + Save
-constexpr char EMPTY_CELL_SYMBOL = ' ';
-constexpr char BOARD_FILENAME[] = "Board.txt";
+const std::size_t OBJECT_TYPE_COUNT = static_cast<std::size_t>(ObjectType::Count);
+const std::size_t TOOLBAR_BUTTON_COUNT = OBJECT_TYPE_COUNT + 3; // 7 objects + Erase + Blank Page + Save
+const char EMPTY_CELL_SYMBOL = ' ';
+const char BOARD_FILENAME[] = "Board.txt";
 
-constexpr unsigned int DEFAULT_WINDOW_WIDTH = 1000;
-constexpr unsigned int DEFAULT_WINDOW_HEIGHT = 650;
-constexpr unsigned int MIN_WINDOW_WIDTH = 960; // Fits all 10 toolbar buttons on small boards
-constexpr unsigned int MAX_CANVAS_WIDTH = 1280;
-constexpr unsigned int MAX_CANVAS_HEIGHT = 720;
-constexpr float TOOLBAR_HEIGHT = 76.0f;
-constexpr float MIN_CELL_SIZE = 16.0f;
-constexpr float MAX_CELL_SIZE = 64.0f;
+const unsigned int DEFAULT_WINDOW_WIDTH = 1000;
+const unsigned int DEFAULT_WINDOW_HEIGHT = 650;
+const unsigned int MIN_WINDOW_WIDTH = 960; // Fits all 10 toolbar buttons on small boards
+const unsigned int MAX_CANVAS_WIDTH = 1280;
+const unsigned int MAX_CANVAS_HEIGHT = 720;
+const float TOOLBAR_HEIGHT = 82.0f;
+const float MIN_CELL_SIZE = 16.0f;
+const float MAX_CELL_SIZE = 64.0f;
 
-constexpr char objectToSymbol(ObjectType type) noexcept
+inline char objectToSymbol(ObjectType type)
 {
     switch (type)
     {
@@ -67,17 +74,17 @@ constexpr char objectToSymbol(ObjectType type) noexcept
     return EMPTY_CELL_SYMBOL;
 }
 
-constexpr std::optional<ObjectType> symbolToObject(char symbol) noexcept
+inline bool symbolToObject(char symbol, ObjectType& outType)
 {
     switch (symbol)
     {
-    case '/': return ObjectType::Player;
-    case '!': return ObjectType::Monster;
-    case 'D': return ObjectType::Diamond;
-    case '#': return ObjectType::Wall;
-    case '@': return ObjectType::Stone;
-    case '+': return ObjectType::Gift;
-    case ' ': return ObjectType::Empty;
-    default:  return std::nullopt;
+    case '/': outType = ObjectType::Player;  return true;
+    case '!': outType = ObjectType::Monster; return true;
+    case 'D': outType = ObjectType::Diamond; return true;
+    case '#': outType = ObjectType::Wall;    return true;
+    case '@': outType = ObjectType::Stone;   return true;
+    case '+': outType = ObjectType::Gift;    return true;
+    case ' ': outType = ObjectType::Empty;   return true;
+    default:  return false;
     }
 }

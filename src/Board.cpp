@@ -11,7 +11,7 @@
 
 namespace
 {
-    constexpr float CANVAS_PADDING = 20.0f;
+    const float CANVAS_PADDING = 20.0f;
 }
 
 Board::Board(std::size_t rows, std::size_t cols)
@@ -23,19 +23,30 @@ void Board::reset(std::size_t rows, std::size_t cols)
 {
     m_rows = rows;
     m_cols = cols;
-    m_playerPos.reset();
+    m_hasPlayer = false;
+    m_playerPos = GridPos{0, 0};
 
     m_grid.clear();
     m_grid.resize(m_rows);
-    for (auto& row : m_grid)
+    for (std::size_t r = 0; r < m_rows; ++r)
     {
-        row.resize(m_cols);
+        m_grid[r].resize(m_cols);
     }
 
     m_cellSize = computeFittedCellSize();
 }
 
-float Board::computeFittedCellSize() const noexcept
+bool Board::getPlayerPos(GridPos& outPos) const
+{
+    if (!m_hasPlayer)
+    {
+        return false;
+    }
+    outPos = m_playerPos;
+    return true;
+}
+
+float Board::computeFittedCellSize() const
 {
     if (m_rows == 0 || m_cols == 0)
     {
@@ -44,12 +55,20 @@ float Board::computeFittedCellSize() const noexcept
 
     const float maxByWidth = static_cast<float>(MAX_CANVAS_WIDTH) / static_cast<float>(m_cols);
     const float maxByHeight = static_cast<float>(MAX_CANVAS_HEIGHT) / static_cast<float>(m_rows);
-    const float fitted = std::min(maxByWidth, maxByHeight);
+    float fitted = std::floor(std::min(maxByWidth, maxByHeight));
 
-    return std::clamp(std::floor(fitted), MIN_CELL_SIZE, MAX_CELL_SIZE);
+    if (fitted < MIN_CELL_SIZE)
+    {
+        fitted = MIN_CELL_SIZE;
+    }
+    if (fitted > MAX_CELL_SIZE)
+    {
+        fitted = MAX_CELL_SIZE;
+    }
+    return fitted;
 }
 
-sf::Vector2u Board::computeRecommendedWindowSize() const noexcept
+sf::Vector2u Board::computeRecommendedWindowSize() const
 {
     const float cellSize = computeFittedCellSize();
     const float boardWidth = static_cast<float>(m_cols) * cellSize;
@@ -64,7 +83,7 @@ sf::Vector2u Board::computeRecommendedWindowSize() const noexcept
     return {width, height};
 }
 
-void Board::updateLayout(unsigned int windowWidth, unsigned int windowHeight) noexcept
+void Board::updateLayout(unsigned int windowWidth, unsigned int windowHeight)
 {
     m_cellSize = computeFittedCellSize();
 
@@ -76,17 +95,17 @@ void Board::updateLayout(unsigned int windowWidth, unsigned int windowHeight) no
     m_origin.y = TOOLBAR_HEIGHT + std::floor((availableHeight - boardHeight) * 0.5f);
 }
 
-bool Board::inBounds(GridPos pos) const noexcept
+bool Board::inBounds(GridPos pos) const
 {
     return pos.row < m_rows && pos.col < m_cols;
 }
 
-bool Board::isOccupied(GridPos pos) const noexcept
+bool Board::isOccupied(GridPos pos) const
 {
     return inBounds(pos) && m_grid[pos.row][pos.col] != nullptr;
 }
 
-const GameObject* Board::getObject(GridPos pos) const noexcept
+const GameObject* Board::getObject(GridPos pos) const
 {
     if (!inBounds(pos))
     {
@@ -113,45 +132,45 @@ bool Board::placeObject(GridPos pos, ObjectType type, const ResourceManager& res
     }
 
     // Unique player rule: placing a second player moves the existing player.
-    if (type == ObjectType::Player && m_playerPos.has_value() && *m_playerPos != pos)
+    if (type == ObjectType::Player && m_hasPlayer && m_playerPos != pos)
     {
-        const GridPos oldPos = *m_playerPos;
-        m_grid[oldPos.row][oldPos.col].reset();
+        m_grid[m_playerPos.row][m_playerPos.col].reset();
     }
 
     // Occupied cell rule: replace whatever was previously at pos.
-    if (m_playerPos.has_value() && *m_playerPos == pos && type != ObjectType::Player)
+    if (m_hasPlayer && m_playerPos == pos && type != ObjectType::Player)
     {
-        m_playerPos.reset();
+        m_hasPlayer = false;
     }
 
     m_grid[pos.row][pos.col] = createGameObject(type, pos, resources);
 
     if (type == ObjectType::Player)
     {
+        m_hasPlayer = true;
         m_playerPos = pos;
     }
 
     return true;
 }
 
-bool Board::eraseObject(GridPos pos) noexcept
+bool Board::eraseObject(GridPos pos)
 {
     if (!inBounds(pos) || m_grid[pos.row][pos.col] == nullptr)
     {
         return false;
     }
 
-    if (m_playerPos.has_value() && *m_playerPos == pos)
+    if (m_hasPlayer && m_playerPos == pos)
     {
-        m_playerPos.reset();
+        m_hasPlayer = false;
     }
 
     m_grid[pos.row][pos.col].reset();
     return true;
 }
 
-std::optional<GridPos> Board::screenToGrid(sf::Vector2f point) const noexcept
+bool Board::screenToGrid(sf::Vector2f point, GridPos& outPos) const
 {
     const float localX = point.x - m_origin.x;
     const float localY = point.y - m_origin.y;
@@ -160,18 +179,19 @@ std::optional<GridPos> Board::screenToGrid(sf::Vector2f point) const noexcept
 
     if (localX < 0.0f || localY < 0.0f || localX >= boardWidth || localY >= boardHeight)
     {
-        return std::nullopt;
+        return false;
     }
 
     const std::size_t col = static_cast<std::size_t>(localX / m_cellSize);
     const std::size_t row = static_cast<std::size_t>(localY / m_cellSize);
 
-    if (!inBounds({row, col}))
+    if (!inBounds(GridPos{row, col}))
     {
-        return std::nullopt;
+        return false;
     }
 
-    return GridPos{row, col};
+    outPos = GridPos{row, col};
+    return true;
 }
 
 void Board::draw(sf::RenderTarget& target) const
