@@ -7,7 +7,6 @@
 
 #include <fstream>
 #include <iostream>
-#include <limits>
 #include <string>
 
 Controller::Controller()
@@ -81,7 +80,7 @@ bool Controller::promptSingleDimension(const char* label, std::size_t& outValue)
                 return false;
             }
             std::cin.clear();
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            std::cin.ignore(1000, '\n');
             std::cout << "Invalid input. Please enter a whole number between 1 and "
                       << MAX_BOARD_SIZE << ".\n";
             continue;

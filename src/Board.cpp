@@ -267,11 +267,17 @@ bool Board::loadFromFile(const std::string& filename, const ResourceManager& res
             line.pop_back();
         }
 
-        if (line.size() != cols)
+        if (line.size() > cols)
         {
             std::cerr << "Error: row " << (r + 1) << " in " << filename
-                      << " has length " << line.size() << " instead of " << cols << ".\n";
+                      << " has length " << line.size() << " which exceeds " << cols << ".\n";
             return false;
+        }
+
+        // Pad short lines with spaces in case trailing empty cells were trimmed.
+        if (line.size() < cols)
+        {
+            line.resize(cols, EMPTY_CELL_SYMBOL);
         }
 
         for (std::size_t c = 0; c < cols; ++c)
