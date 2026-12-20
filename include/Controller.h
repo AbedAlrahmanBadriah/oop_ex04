@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Board.h"
+#include "ResourceManager.h"
 #include "Types.h"
 
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -11,10 +13,12 @@ public:
     void run();
 
 private:
-    void createWindow(unsigned int width, unsigned int height);
+    void createWindow();
     void handleEvents();
     void render();
 
+    ResourceManager m_resources;
+    Board m_board;
     sf::RenderWindow m_window;
     EditorState m_state;
 };

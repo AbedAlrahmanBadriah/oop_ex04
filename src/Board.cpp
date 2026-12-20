@@ -1,0 +1,219 @@
+#include "Board.h"
+
+#include "ResourceManager.h"
+
+#include <SFML/Graphics/Color.hpp>
+#include <SFML/Graphics/RectangleShape.hpp>
+#include <SFML/Graphics/RenderTarget.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+namespace
+{
+    constexpr float CANVAS_PADDING = 20.0f;
+}
+
+Board::Board(std::size_t rows, std::size_t cols)
+{
+    reset(rows, cols);
+}
+
+void Board::reset(std::size_t rows, std::size_t cols)
+{
+    m_rows = rows;
+    m_cols = cols;
+    m_playerPos.reset();
+
+    m_grid.clear();
+    m_grid.resize(m_rows);
+    for (auto& row : m_grid)
+    {
+        row.resize(m_cols);
+    }
+
+    m_cellSize = computeFittedCellSize();
+}
+
+float Board::computeFittedCellSize() const noexcept
+{
+    if (m_rows == 0 || m_cols == 0)
+    {
+        return MAX_CELL_SIZE;
+    }
+
+    const float maxByWidth = static_cast<float>(MAX_CANVAS_WIDTH) / static_cast<float>(m_cols);
+    const float maxByHeight = static_cast<float>(MAX_CANVAS_HEIGHT) / static_cast<float>(m_rows);
+    const float fitted = std::min(maxByWidth, maxByHeight);
+
+    return std::clamp(std::floor(fitted), MIN_CELL_SIZE, MAX_CELL_SIZE);
+}
+
+sf::Vector2u Board::computeRecommendedWindowSize() const noexcept
+{
+    const float cellSize = computeFittedCellSize();
+    const float boardWidth = static_cast<float>(m_cols) * cellSize;
+    const float boardHeight = static_cast<float>(m_rows) * cellSize;
+
+    const unsigned int width = std::max(
+        MIN_WINDOW_WIDTH,
+        static_cast<unsigned int>(std::ceil(boardWidth + (2.0f * CANVAS_PADDING))));
+    const unsigned int height = static_cast<unsigned int>(
+        std::ceil(TOOLBAR_HEIGHT + boardHeight + (2.0f * CANVAS_PADDING)));
+
+    return {width, height};
+}
+
+void Board::updateLayout(unsigned int windowWidth, unsigned int windowHeight) noexcept
+{
+    m_cellSize = computeFittedCellSize();
+
+    const float boardWidth = static_cast<float>(m_cols) * m_cellSize;
+    const float boardHeight = static_cast<float>(m_rows) * m_cellSize;
+    const float availableHeight = static_cast<float>(windowHeight) - TOOLBAR_HEIGHT;
+
+    m_origin.x = std::floor((static_cast<float>(windowWidth) - boardWidth) * 0.5f);
+    m_origin.y = TOOLBAR_HEIGHT + std::floor((availableHeight - boardHeight) * 0.5f);
+}
+
+bool Board::inBounds(GridPos pos) const noexcept
+{
+    return pos.row < m_rows && pos.col < m_cols;
+}
+
+bool Board::isOccupied(GridPos pos) const noexcept
+{
+    return inBounds(pos) && m_grid[pos.row][pos.col] != nullptr;
+}
+
+const GameObject* Board::getObject(GridPos pos) const noexcept
+{
+    if (!inBounds(pos))
+    {
+        return nullptr;
+    }
+    return m_grid[pos.row][pos.col].get();
+}
+
+bool Board::placeObject(GridPos pos, ObjectType type, const ResourceManager& resources)
+{
+    if (!inBounds(pos))
+    {
+        return false;
+    }
+
+    if (type == ObjectType::Empty)
+    {
+        return eraseObject(pos);
+    }
+
+    if (type == ObjectType::Count)
+    {
+        return false;
+    }
+
+    // Unique player rule: placing a second player moves the existing player.
+    if (type == ObjectType::Player && m_playerPos.has_value() && *m_playerPos != pos)
+    {
+        const GridPos oldPos = *m_playerPos;
+        m_grid[oldPos.row][oldPos.col].reset();
+    }
+
+    // Occupied cell rule: replace whatever was previously at pos.
+    if (m_playerPos.has_value() && *m_playerPos == pos && type != ObjectType::Player)
+    {
+        m_playerPos.reset();
+    }
+
+    m_grid[pos.row][pos.col] = createGameObject(type, pos, resources);
+
+    if (type == ObjectType::Player)
+    {
+        m_playerPos = pos;
+    }
+
+    return true;
+}
+
+bool Board::eraseObject(GridPos pos) noexcept
+{
+    if (!inBounds(pos) || m_grid[pos.row][pos.col] == nullptr)
+    {
+        return false;
+    }
+
+    if (m_playerPos.has_value() && *m_playerPos == pos)
+    {
+        m_playerPos.reset();
+    }
+
+    m_grid[pos.row][pos.col].reset();
+    return true;
+}
+
+std::optional<GridPos> Board::screenToGrid(sf::Vector2f point) const noexcept
+{
+    const float localX = point.x - m_origin.x;
+    const float localY = point.y - m_origin.y;
+    const float boardWidth = static_cast<float>(m_cols) * m_cellSize;
+    const float boardHeight = static_cast<float>(m_rows) * m_cellSize;
+
+    if (localX < 0.0f || localY < 0.0f || localX >= boardWidth || localY >= boardHeight)
+    {
+        return std::nullopt;
+    }
+
+    const std::size_t col = static_cast<std::size_t>(localX / m_cellSize);
+    const std::size_t row = static_cast<std::size_t>(localY / m_cellSize);
+
+    if (!inBounds({row, col}))
+    {
+        return std::nullopt;
+    }
+
+    return GridPos{row, col};
+}
+
+void Board::draw(sf::RenderTarget& target) const
+{
+    if (m_rows == 0 || m_cols == 0)
+    {
+        return;
+    }
+
+    const float boardWidth = static_cast<float>(m_cols) * m_cellSize;
+    const float boardHeight = static_cast<float>(m_rows) * m_cellSize;
+
+    // Outer frame around the editing grid.
+    sf::RectangleShape border({boardWidth + 4.0f, boardHeight + 4.0f});
+    border.setPosition({m_origin.x - 2.0f, m_origin.y - 2.0f});
+    border.setFillColor(sf::Color(22, 24, 30));
+    border.setOutlineThickness(2.0f);
+    border.setOutlineColor(sf::Color(70, 76, 92));
+    target.draw(border);
+
+    sf::RectangleShape cellShape({m_cellSize, m_cellSize});
+    cellShape.setOutlineThickness(-0.5f);
+    cellShape.setOutlineColor(sf::Color(52, 57, 70));
+
+    const sf::Color cellLight(42, 46, 56);
+    const sf::Color cellDark(36, 40, 49);
+
+    for (std::size_t r = 0; r < m_rows; ++r)
+    {
+        for (std::size_t c = 0; c < m_cols; ++c)
+        {
+            const float x = m_origin.x + (static_cast<float>(c) * m_cellSize);
+            const float y = m_origin.y + (static_cast<float>(r) * m_cellSize);
+
+            cellShape.setPosition({x, y});
+            cellShape.setFillColor(((r + c) % 2 == 0) ? cellLight : cellDark);
+            target.draw(cellShape);
+
+            if (m_grid[r][c] != nullptr)
+            {
+                m_grid[r][c]->draw(target, m_origin, m_cellSize);
+            }
+        }
+    }
+}
