@@ -9,8 +9,7 @@ Graphical Level Editor for the Digger-style Game (Exercise 4)
 
 2. Student Details
 ------------------
-Full Name: <FULL_NAME_HERE>
-ID: <ID_HERE>
+Full Name: Abdelrahman Badrieh
 
 
 3. General Explanation
